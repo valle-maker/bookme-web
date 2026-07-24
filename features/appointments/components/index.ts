@@ -1,0 +1,9 @@
+export { AppointmentsView } from './AppointmentsView';
+export { AppointmentsTable } from './AppointmentsTable';
+export { AppointmentsTableSkeleton } from './AppointmentsTableSkeleton';
+export { AppointmentDetailView } from './AppointmentDetailView';
+export { AppointmentCreateView } from './AppointmentCreateView';
+export { AppointmentCreateClientView } from './AppointmentCreateClientView';
+export { AppointmentCreateRouter } from './AppointmentCreateRouter';
+export { AppointmentCreateBarberView } from './AppointmentCreateBarberView';
+export { AppointmentCalendarView } from './AppointmentCalendarView';
