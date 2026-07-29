@@ -4,13 +4,14 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft, AlertCircle, RefreshCw, User, Scissors,
+  ArrowLeft,
+  UserX, AlertCircle, RefreshCw, User, Scissors,
   Sparkles, Calendar, Clock, Hash, FileText, AlertTriangle, Loader2,
 } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
 
-import { useAppointment, useCancelAppointment } from '@/features/appointments/hooks';
+import { useAppointment, useCancelAppointment, useMarkNoShow } from '@/features/appointments/hooks';
 import { useAuth } from '@/hooks/useAuth';
 import { ROUTES } from '@/constants/routes';
 import { formatDateTime } from '@/lib/utils';
@@ -107,9 +108,11 @@ export function AppointmentDetailView({ appointmentId }: AppointmentDetailViewPr
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
   const isClient = user?.role === 'CLIENT';
+  const isBarber = user?.role === 'BARBER';
 
   const { data: appointment, isLoading, isError, error, refetch } = useAppointment(appointmentId);
   const cancelMutation = useCancelAppointment();
+  const noShowMutation = useMarkNoShow();
   const [showConfirm, setShowConfirm] = useState(false);
 
   const is404 = isAxiosError(error) && error.response?.status === 404;
@@ -123,6 +126,24 @@ export function AppointmentDetailView({ appointmentId }: AppointmentDetailViewPr
     const start = new Date(`${appointment.appointmentDate}T${appointment.startTime}`);
     return start > new Date(Date.now() + 60 * 60 * 1000);
   })();
+
+  const canMarkNoShow =
+    !!appointment &&
+    appointment.status === 'SCHEDULED' &&
+    (isAdmin || isBarber) &&
+    new Date(`${appointment.appointmentDate}T${appointment.startTime}`) <= new Date();
+
+  const handleNoShow = () => {
+    noShowMutation.mutate(appointmentId, {
+      onSuccess: () => toast.success('Cita marcada como no presentado'),
+      onError: (err) => {
+        const raw = isAxiosError(err)
+          ? (err.response?.data as { message?: string })?.message
+          : undefined;
+        toast.error(raw ?? 'No se pudo marcar la cita.');
+      },
+    });
+  };
 
   const handleConfirmCancel = () => {
     cancelMutation.mutate(appointmentId, {
@@ -190,14 +211,26 @@ export function AppointmentDetailView({ appointmentId }: AppointmentDetailViewPr
                   {STATUS_LABELS[appointment.status]}
                 </span>
               </div>
-              {canCancel && (
-                <button
-                  onClick={() => setShowConfirm(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 text-sm font-medium text-red-600 hover:bg-red-100 transition-colors border border-red-200 shrink-0"
-                >
-                  Cancelar cita
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {canMarkNoShow && (
+                  <button
+                    onClick={handleNoShow}
+                    disabled={noShowMutation.isPending}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-orange-50 text-sm font-medium text-orange-600 hover:bg-orange-100 transition-colors border border-orange-200 shrink-0 disabled:opacity-60"
+                  >
+                    <UserX className="h-4 w-4" />
+                    No se presentó
+                  </button>
+                )}
+                {canCancel && (
+                  <button
+                    onClick={() => setShowConfirm(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 text-sm font-medium text-red-600 hover:bg-red-100 transition-colors border border-red-200 shrink-0"
+                  >
+                    Cancelar cita
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 

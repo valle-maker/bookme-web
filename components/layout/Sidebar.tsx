@@ -9,6 +9,7 @@ import {
   Sparkles,
   Calendar,
   User,
+  BarChart2,
   Settings,
   LogOut,
   X,
@@ -33,6 +34,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Servicios', href: ROUTES.services.index, icon: Sparkles, roles: ['ADMIN'] },
   { label: 'Citas', href: ROUTES.appointments.index, icon: Calendar, roles: ['ADMIN', 'BARBER', 'CLIENT'] },
   { label: 'Perfil', href: ROUTES.profile, icon: User, roles: ['ADMIN', 'BARBER', 'CLIENT'] },
+  { label: 'Reportes',       href: ROUTES.reports,  icon: BarChart2, roles: ['ADMIN'] },
   { label: 'Configuracion', href: ROUTES.settings, icon: Settings, roles: ['ADMIN'] },
 ];
 

@@ -135,3 +135,14 @@ export function useCreateWalkIn() {
     },
   });
 }
+
+/** Marcar cita como NO_SHOW (ADMIN, BARBER) */
+export function useMarkNoShow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => appointmentService.markNoShow(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
+    },
+  });
+}

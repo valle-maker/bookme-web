@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { isAxiosError } from 'axios';
+import Link from 'next/link';
 
 import { loginSchema, type LoginFormValues } from '@/features/auth/schemas';
 import { useLoginMutation } from '@/features/auth/hooks';
@@ -33,7 +34,6 @@ export function LoginForm() {
           JSON.stringify({ email: response.email, role: response.role }),
         );
         toast.success('Sesion iniciada correctamente');
-        // Redireccion al dashboard se implementa en Sprint 2.2
         window.location.href = '/dashboard';
       },
       onError: (error) => {
@@ -86,9 +86,17 @@ export function LoginForm() {
 
       {/* Password */}
       <div className="space-y-1.5">
-        <label htmlFor="password" className="block text-sm font-medium text-foreground">
-          Contrasena
-        </label>
+        <div className="flex items-center justify-between">
+          <label htmlFor="password" className="block text-sm font-medium text-foreground">
+            Contrasena
+          </label>
+          <Link
+            href="/forgot-password"
+            className="text-xs text-muted-foreground hover:text-primary transition-colors"
+          >
+            ¿Olvidaste tu contraseña?
+          </Link>
+        </div>
         <div className="relative">
           <input
             {...register('password')}

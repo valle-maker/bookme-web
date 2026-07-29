@@ -40,3 +40,19 @@ export const registerSchema = z
   });
 
 export type RegisterFormValues = z.infer<typeof registerSchema>;
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().min(1, 'El email es obligatorio').email('Ingresa un email valido'),
+});
+export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z
+  .object({
+    newPassword: z.string().min(6, 'La contrasena debe tener al menos 6 caracteres'),
+    confirmPassword: z.string().min(1, 'Confirma tu contrasena'),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    message: 'Las contrasenas no coinciden',
+    path: ['confirmPassword'],
+  });
+export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;

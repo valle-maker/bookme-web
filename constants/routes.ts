@@ -27,4 +27,5 @@ export const ROUTES = {
   },
   profile: '/profile',
   settings: '/settings',
+  reports: '/reports',
 } as const;

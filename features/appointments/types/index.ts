@@ -19,6 +19,7 @@ export interface AppointmentResponse {
   barberName: string;
   serviceId: number;
   serviceName: string;
+  price: number;
   appointmentDate: string;
   startTime: string;
   endTime: string;

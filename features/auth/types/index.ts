@@ -24,3 +24,12 @@ export interface AuthResponse {
   email: string;
   role: string;
 }
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  newPassword: string;
+}

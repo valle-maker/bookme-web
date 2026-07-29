@@ -94,4 +94,9 @@ export const appointmentService = {
     );
     return response.data;
   },
+
+  /** PATCH /api/v1/appointments/{id}/no-show — ADMIN, BARBER (204) */
+  markNoShow: async (id: number): Promise<void> => {
+    await apiClient.patch(`/api/v1/appointments/${id}/no-show`);
+  },
 };
