@@ -83,3 +83,14 @@ export function useDeactivateUser() {
     },
   });
 }
+
+/** Reactivar usuario (PUT /api/v1/users/{id}/activate) */
+export function useActivateUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => userService.activate(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users.lists() });
+    },
+  });
+}

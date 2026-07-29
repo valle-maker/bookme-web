@@ -5,12 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft, AlertCircle, RefreshCw, Mail, Phone,
-  Calendar, Hash, ShieldCheck, Pencil, UserX, AlertTriangle, Loader2,
+  Calendar, Hash, ShieldCheck, Pencil, UserX, UserCheck, AlertTriangle, Loader2,
 } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
 
-import { useUser, useDeactivateUser } from '@/features/users/hooks';
+import { useUser, useDeactivateUser, useActivateUser } from '@/features/users/hooks';
 import { ROUTES } from '@/constants/routes';
 import { formatDateTime, getFullName, getInitials } from '@/lib/utils';
 import type { UserRole } from '@/store/auth.store';
@@ -81,17 +81,18 @@ export function UserDetailView({ userId }: UserDetailViewProps) {
   const router = useRouter();
   const { data: user, isLoading, isError, error, refetch } = useUser(userId);
   const deactivateMutation = useDeactivateUser();
+  const activateMutation = useActivateUser();
   const [showConfirm, setShowConfirm] = useState(false);
 
   const is404 = isAxiosError(error) && error.response?.status === 404;
   const errorMessage = is404
-    ? 'Este usuario no existe o fue desactivado.'
+    ? 'Este usuario no existe.'
     : 'No se pudo cargar la informacion del usuario.';
 
   const handleConfirmDeactivate = () => {
     deactivateMutation.mutate(userId, {
       onSuccess: () => {
-        toast.success('Usuario desactivado correctamente');
+        toast.success('Usuario desactivado');
         router.push(ROUTES.users.index);
       },
       onError: (err) => {
@@ -105,9 +106,18 @@ export function UserDetailView({ userId }: UserDetailViewProps) {
     });
   };
 
+  const handleActivate = () => {
+    activateMutation.mutate(userId, {
+      onSuccess: () => {
+        toast.success('Usuario reactivado correctamente');
+        void refetch();
+      },
+      onError: () => toast.error('No se pudo reactivar el usuario.'),
+    });
+  };
+
   return (
     <div className="max-w-2xl space-y-4">
-      {/* Back */}
       <Link
         href={ROUTES.users.index}
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -145,23 +155,31 @@ export function UserDetailView({ userId }: UserDetailViewProps) {
           <div className="p-6 border-b border-border bg-muted/20">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="h-16 w-16 shrink-0 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-xl font-bold">
+                <div className={cn(
+                  'h-16 w-16 shrink-0 flex items-center justify-center rounded-full text-xl font-bold',
+                  user.active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
+                )}>
                   {getInitials(getFullName(user))}
                 </div>
                 <div>
-                  <h1 className="text-lg font-bold text-foreground">
-                    {getFullName(user)}
-                  </h1>
-                  <span
-                    className={cn(
-                      'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold mt-1',
+                  <h1 className="text-lg font-bold text-foreground">{getFullName(user)}</h1>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className={cn(
+                      'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold',
                       ROLE_STYLES[user.role],
-                    )}
-                  >
-                    {ROLE_LABELS[user.role]}
-                  </span>
+                    )}>
+                      {ROLE_LABELS[user.role]}
+                    </span>
+                    <span className={cn(
+                      'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold',
+                      user.active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500',
+                    )}>
+                      {user.active ? 'Activo' : 'Inactivo'}
+                    </span>
+                  </div>
                 </div>
               </div>
+
               {/* Actions */}
               <div className="flex items-center gap-2 shrink-0">
                 <Link
@@ -171,13 +189,28 @@ export function UserDetailView({ userId }: UserDetailViewProps) {
                   <Pencil className="h-4 w-4" />
                   Editar
                 </Link>
-                <button
-                  onClick={() => setShowConfirm(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 text-sm font-medium text-red-600 hover:bg-red-100 transition-colors border border-red-200"
-                >
-                  <UserX className="h-4 w-4" />
-                  Desactivar
-                </button>
+
+                {user.active ? (
+                  <button
+                    onClick={() => setShowConfirm(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 text-sm font-medium text-red-600 hover:bg-red-100 transition-colors border border-red-200"
+                  >
+                    <UserX className="h-4 w-4" />
+                    Desactivar
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleActivate}
+                    disabled={activateMutation.isPending}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-50 text-sm font-medium text-emerald-700 hover:bg-emerald-100 transition-colors border border-emerald-200 disabled:opacity-60"
+                  >
+                    {activateMutation.isPending
+                      ? <Loader2 className="h-4 w-4 animate-spin" />
+                      : <UserCheck className="h-4 w-4" />
+                    }
+                    Habilitar
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -188,11 +221,7 @@ export function UserDetailView({ userId }: UserDetailViewProps) {
             <DetailRow icon={Phone} label="Telefono" value={user.phone} />
             <DetailRow icon={ShieldCheck} label="Rol" value={ROLE_LABELS[user.role]} />
             <DetailRow icon={Hash} label="ID de usuario" value={String(user.id)} />
-            <DetailRow
-              icon={Calendar}
-              label="Fecha de registro"
-              value={formatDateTime(user.createdAt)}
-            />
+            <DetailRow icon={Calendar} label="Fecha de registro" value={formatDateTime(user.createdAt)} />
           </div>
         </div>
       )}
@@ -212,13 +241,13 @@ export function UserDetailView({ userId }: UserDetailViewProps) {
               <div>
                 <h2 className="text-sm font-semibold text-foreground">Desactivar usuario</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Esta accion no puede revertirse desde la aplicacion.
+                  Puedes volver a habilitarlo después desde el perfil del usuario.
                 </p>
               </div>
             </div>
             {user && (
               <p className="text-sm text-muted-foreground">
-                Vas a desactivar a <span className="font-medium text-foreground">{getFullName(user)}</span>. El usuario quedara inactivo y no podra iniciar sesion.
+                Vas a desactivar a <span className="font-medium text-foreground">{getFullName(user)}</span>. El usuario no podrá iniciar sesión hasta que lo reactives.
               </p>
             )}
             <div className="flex items-center justify-end gap-2 pt-1">

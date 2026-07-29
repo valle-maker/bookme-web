@@ -9,6 +9,7 @@ export interface UserResponse {
   phone: string;
   role: UserRole;
   createdAt: string;
+  active: boolean;
 }
 
 /**

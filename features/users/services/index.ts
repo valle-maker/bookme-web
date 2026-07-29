@@ -21,22 +21,19 @@ export const userService = {
     return response.data;
   },
 
-  /**
-   * PUT /api/v1/users/{id} -- solo ADMIN (200 OK)
-   * El backend actualiza unicamente: name, lastName, email, phone.
-   * role y password son requeridos por @Valid pero el service los ignora.
-   */
+  /** PUT /api/v1/users/{id} -- solo ADMIN (200 OK) */
   update: async (id: number, data: UserRequest): Promise<UserResponse> => {
     const response = await apiClient.put<UserResponse>(`/api/v1/users/${id}`, data);
     return response.data;
   },
 
-  /**
-   * DELETE /api/v1/users/{id} -- solo ADMIN (204 No Content)
-   * El backend realiza soft delete: entity.setActive(false).
-   * No existe endpoint de reactivacion.
-   */
+  /** DELETE /api/v1/users/{id} -- soft delete (204 No Content) */
   deactivate: async (id: number): Promise<void> => {
     await apiClient.delete(`/api/v1/users/${id}`);
+  },
+
+  /** PUT /api/v1/users/{id}/activate -- reactivar usuario (204 No Content) */
+  activate: async (id: number): Promise<void> => {
+    await apiClient.put(`/api/v1/users/${id}/activate`);
   },
 };
