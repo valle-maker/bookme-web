@@ -1,18 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { userService } from '@/features/users/services';
+import type { UserListParams } from "@/features/users/services";
 import { queryKeys } from '@/constants/query-keys';
-import type { PageableParams } from '@/types/api.types';
 import type { UserRequest } from '@/features/users/types';
 
-/** Lista paginada de usuarios (ADMIN only) */
-export function useUsers(params: PageableParams = {}) {
+export function useUsers(params: UserListParams = {}) {
   return useQuery({
-    queryKey: queryKeys.users.list(params),
+    queryKey: [...queryKeys.users.lists(), params] as const,
     queryFn: () => userService.getAll(params),
   });
 }
 
-/** Usuario individual por ID */
 export function useUser(id: number) {
   return useQuery({
     queryKey: queryKeys.users.detail(id),
@@ -21,12 +19,6 @@ export function useUser(id: number) {
   });
 }
 
-/**
- * Usuarios elegibles para ser registrados como barberos.
- * Incluye roles BARBER y ADMIN — los CLIENT no pueden ser barberos.
- * Estrategia: GET /api/v1/users con size=200 y filtrado client-side.
- * El backend no expone un endpoint con filtro por rol.
- */
 export function useBarberUsers() {
   return useQuery({
     queryKey: [...queryKeys.users.lists(), 'barber-eligible'] as const,
@@ -36,12 +28,6 @@ export function useBarberUsers() {
   });
 }
 
-/**
- * Usuarios activos con rol CLIENT.
- * Utilizado por el selector de cliente en la creacion de citas (ADMIN only).
- * Estrategia: GET /api/v1/users con size=200 y filtrado client-side por role===CLIENT.
- * El backend devuelve solo usuarios activos (findByActiveTrue).
- */
 export function useClientUsers() {
   return useQuery({
     queryKey: [...queryKeys.users.lists(), 'client-eligible'] as const,
@@ -50,7 +36,6 @@ export function useClientUsers() {
   });
 }
 
-/** Crear usuario (POST /api/v1/users) */
 export function useCreateUser() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -61,7 +46,6 @@ export function useCreateUser() {
   });
 }
 
-/** Actualizar usuario (PUT /api/v1/users/{id}) */
 export function useUpdateUser(id: number) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -73,7 +57,6 @@ export function useUpdateUser(id: number) {
   });
 }
 
-/** Desactivar usuario -- soft delete (DELETE /api/v1/users/{id}) */
 export function useDeactivateUser() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -84,7 +67,6 @@ export function useDeactivateUser() {
   });
 }
 
-/** Reactivar usuario (PUT /api/v1/users/{id}/activate) */
 export function useActivateUser() {
   const queryClient = useQueryClient();
   return useMutation({
