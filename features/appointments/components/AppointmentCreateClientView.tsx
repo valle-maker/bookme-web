@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { isAxiosError } from 'axios';
-import { Loader2, CalendarPlus } from 'lucide-react';
+import { Loader2, CalendarPlus, Clock, AlertCircle } from 'lucide-react';
 
 import {
   appointmentClientSchema,
@@ -14,10 +14,16 @@ import {
 import { useCreateMyAppointment } from '@/features/appointments/hooks';
 import { useBarbers } from '@/features/barbers/hooks';
 import { useServices } from '@/features/services/hooks';
+import { useBarberAvailability } from '@/features/barber-blocks/hooks';
 import { cn } from '@/lib/utils';
 
 function toJavaLocalTime(time: string): string {
   return time.length === 5 ? `${time}:00` : time;
+}
+
+function formatTime(iso: string): string {
+  // iso is "2024-01-15T14:00:00"
+  return iso.slice(11, 16);
 }
 
 function translateError(message: string): string {
@@ -26,6 +32,8 @@ function translateError(message: string): string {
       'El horario solicitado esta fuera del horario laboral del barbero.',
     'Barber already has an appointment during this time slot':
       'El barbero ya tiene una cita en ese horario.',
+    'El barbero no está disponible en ese horario':
+      'El barbero tiene un bloqueo en ese horario.',
     'User is not active': 'Tu cuenta no esta activa. Contacta con el administrador.',
     'Barber is not active': 'El barbero seleccionado no esta activo.',
     'Service is not active': 'El servicio seleccionado no esta activo.',
@@ -41,7 +49,6 @@ export function AppointmentCreateClientView() {
 
   const { data: barbersData, isLoading: loadingBarbers } = useBarbers({ size: 200 });
   const { data: servicesData, isLoading: loadingServices } = useServices({ size: 200 });
-
   const { mutate: createMyAppointment, isPending } = useCreateMyAppointment();
 
   const {
@@ -54,13 +61,19 @@ export function AppointmentCreateClientView() {
   });
 
   const selectedBarberId = watch('barberId');
+  const selectedDate = watch('appointmentDate');
+
   const selectedBarber = barbersData?.content.find(
     (b) => b.id === Number(selectedBarberId),
   );
-
-  const selectedServiceId = watch('serviceId');
   const selectedService = servicesData?.content.find(
-    (s) => s.id === Number(selectedServiceId),
+    (s) => s.id === Number(watch('serviceId')),
+  );
+
+  // Disponibilidad: se activa solo cuando hay barbero Y fecha
+  const { data: availability, isLoading: loadingAvailability } = useBarberAvailability(
+    selectedBarberId ? Number(selectedBarberId) : null,
+    selectedDate || null,
   );
 
   const today = new Date().toISOString().slice(0, 10);
@@ -168,8 +181,7 @@ export function AppointmentCreateClientView() {
           )}
           {selectedService && (
             <p className="text-xs text-muted-foreground">
-              Duracion: {selectedService.durationMinutes} minutos. El horario de fin lo calcula
-              el sistema automaticamente.
+              Duracion: {selectedService.durationMinutes} minutos.
             </p>
           )}
         </div>
@@ -189,6 +201,68 @@ export function AppointmentCreateClientView() {
           )}
         </div>
 
+        {/* Panel de disponibilidad — se muestra cuando hay barbero + fecha */}
+        {selectedBarberId && selectedDate && (
+          <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-2">
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-muted-foreground" />
+              <span className="text-sm font-medium text-foreground">
+                Disponibilidad del barbero
+              </span>
+              {loadingAvailability && (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+              )}
+            </div>
+
+            {availability && (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  Horario: {availability.workStartTime.slice(0, 5)} &mdash;{' '}
+                  {availability.workEndTime.slice(0, 5)}
+                </p>
+                {availability.occupiedSlots.length === 0 ? (
+                  <p className="text-xs text-emerald-600 font-medium">
+                    ✓ Disponible todo el día
+                  </p>
+                ) : (
+                  <div className="space-y-1 mt-1">
+                    <p className="text-xs text-muted-foreground font-medium">Ocupado en:</p>
+                    {availability.occupiedSlots.map((slot, i) => (
+                      <div key={i} className="flex items-center gap-2">
+                        <span
+                          className={cn(
+                            'inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold',
+                            slot.type === 'APPOINTMENT'
+                              ? 'bg-blue-100 text-blue-700'
+                              : 'bg-amber-100 text-amber-700',
+                          )}
+                        >
+                          {slot.type === 'APPOINTMENT' ? 'Cita' : 'Bloqueo'}
+                        </span>
+                        <span className="text-xs text-foreground">
+                          {formatTime(slot.startDateTime)} &mdash; {formatTime(slot.endDateTime)}
+                        </span>
+                        {slot.label && (
+                          <span className="text-xs text-muted-foreground truncate">
+                            &middot; {slot.label}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {!loadingAvailability && !availability && (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <AlertCircle className="h-3.5 w-3.5" />
+                No se pudo cargar la disponibilidad
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Hora de inicio */}
         <div className="space-y-1.5">
           <label className="text-sm font-medium text-foreground">Hora de inicio</label>
@@ -203,8 +277,7 @@ export function AppointmentCreateClientView() {
           )}
           {selectedBarber && (
             <p className="text-xs text-muted-foreground">
-              Debe estar dentro del horario del barbero:{' '}
-              {selectedBarber.workStartTime.slice(0, 5)} &mdash;{' '}
+              Dentro del horario: {selectedBarber.workStartTime.slice(0, 5)} &mdash;{' '}
               {selectedBarber.workEndTime.slice(0, 5)}
             </p>
           )}

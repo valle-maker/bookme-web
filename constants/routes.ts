@@ -26,6 +26,7 @@ export const ROUTES = {
     detail: (id: number) => `/appointments/${id}`,
   },
   profile: '/profile',
+  myBlocks: '/my-blocks',
   settings: '/settings',
   reports: '/reports',
 } as const;
