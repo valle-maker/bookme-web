@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { isAxiosError } from 'axios';
-import { Loader2, CalendarPlus, Clock, AlertCircle } from 'lucide-react';
+import { Loader2, CalendarPlus, Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 import {
   appointmentClientSchema,
@@ -22,7 +22,6 @@ function toJavaLocalTime(time: string): string {
 }
 
 function formatTime(iso: string): string {
-  // iso is "2024-01-15T14:00:00"
   return iso.slice(11, 16);
 }
 
@@ -33,7 +32,7 @@ function translateError(message: string): string {
     'Barber already has an appointment during this time slot':
       'El barbero ya tiene una cita en ese horario.',
     'El barbero no está disponible en ese horario':
-      'El barbero tiene un bloqueo en ese horario.',
+      'El barbero tiene un bloqueo en ese horario. Elige otro horario.',
     'User is not active': 'Tu cuenta no esta activa. Contacta con el administrador.',
     'Barber is not active': 'El barbero seleccionado no esta activo.',
     'Service is not active': 'El servicio seleccionado no esta activo.',
@@ -60,21 +59,26 @@ export function AppointmentCreateClientView() {
     resolver: zodResolver(appointmentClientSchema),
   });
 
-  const selectedBarberId = watch('barberId');
+  const rawBarberId = watch('barberId');
   const selectedDate = watch('appointmentDate');
 
-  const selectedBarber = barbersData?.content.find(
-    (b) => b.id === Number(selectedBarberId),
-  );
-  const selectedService = servicesData?.content.find(
-    (s) => s.id === Number(watch('serviceId')),
-  );
+  // barberId puede llegar como string del select aunque el tipo diga number
+  const barberId = rawBarberId ? Number(rawBarberId) : null;
+  const dateStr = selectedDate || null;
 
-  // Disponibilidad: se activa solo cuando hay barbero Y fecha
-  const { data: availability, isLoading: loadingAvailability } = useBarberAvailability(
-    selectedBarberId ? Number(selectedBarberId) : null,
-    selectedDate || null,
-  );
+  const selectedBarber = barberId
+    ? barbersData?.content.find((b) => b.id === barberId)
+    : undefined;
+
+  const selectedService = barbersData && watch('serviceId')
+    ? servicesData?.content.find((s) => s.id === Number(watch('serviceId')))
+    : undefined;
+
+  const {
+    data: availability,
+    isLoading: loadingAvailability,
+    isError: availabilityError,
+  } = useBarberAvailability(barberId, dateStr);
 
   const today = new Date().toISOString().slice(0, 10);
 
@@ -112,6 +116,8 @@ export function AppointmentCreateClientView() {
       hasError ? 'border-destructive' : 'border-border',
     );
 
+  const hasBlocks = availability && availability.occupiedSlots.some((s) => s.type === 'BLOCK');
+  const hasAppointments = availability && availability.occupiedSlots.some((s) => s.type === 'APPOINTMENT');
   const isLoading = loadingBarbers || loadingServices;
 
   return (
@@ -201,63 +207,90 @@ export function AppointmentCreateClientView() {
           )}
         </div>
 
-        {/* Panel de disponibilidad — se muestra cuando hay barbero + fecha */}
-        {selectedBarberId && selectedDate && (
-          <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-2">
-            <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm font-medium text-foreground">
-                Disponibilidad del barbero
-              </span>
+        {/* ── Panel de disponibilidad ── */}
+        {barberId && dateStr && (
+          <div className={cn(
+            'rounded-xl border p-4 space-y-3',
+            hasBlocks
+              ? 'border-amber-300 bg-amber-50'
+              : 'border-border bg-muted/30',
+          )}>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Clock className={cn('h-4 w-4', hasBlocks ? 'text-amber-600' : 'text-muted-foreground')} />
+                <span className={cn('text-sm font-semibold', hasBlocks ? 'text-amber-800' : 'text-foreground')}>
+                  Disponibilidad del barbero
+                </span>
+              </div>
               {loadingAvailability && (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
               )}
             </div>
 
-            {availability && (
-              <>
-                <p className="text-xs text-muted-foreground">
-                  Horario: {availability.workStartTime.slice(0, 5)} &mdash;{' '}
-                  {availability.workEndTime.slice(0, 5)}
-                </p>
-                {availability.occupiedSlots.length === 0 ? (
-                  <p className="text-xs text-emerald-600 font-medium">
-                    ✓ Disponible todo el día
-                  </p>
-                ) : (
-                  <div className="space-y-1 mt-1">
-                    <p className="text-xs text-muted-foreground font-medium">Ocupado en:</p>
-                    {availability.occupiedSlots.map((slot, i) => (
-                      <div key={i} className="flex items-center gap-2">
-                        <span
-                          className={cn(
-                            'inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold',
-                            slot.type === 'APPOINTMENT'
-                              ? 'bg-blue-100 text-blue-700'
-                              : 'bg-amber-100 text-amber-700',
-                          )}
-                        >
-                          {slot.type === 'APPOINTMENT' ? 'Cita' : 'Bloqueo'}
-                        </span>
-                        <span className="text-xs text-foreground">
-                          {formatTime(slot.startDateTime)} &mdash; {formatTime(slot.endDateTime)}
-                        </span>
-                        {slot.label && (
-                          <span className="text-xs text-muted-foreground truncate">
-                            &middot; {slot.label}
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
+            {/* Error cargando */}
+            {availabilityError && !loadingAvailability && (
+              <p className="text-xs text-muted-foreground">No se pudo cargar la disponibilidad.</p>
             )}
 
-            {!loadingAvailability && !availability && (
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <AlertCircle className="h-3.5 w-3.5" />
-                No se pudo cargar la disponibilidad
+            {/* Datos cargados */}
+            {availability && !loadingAvailability && (
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  Horario laboral: {availability.workStartTime.slice(0, 5)} &mdash;{' '}
+                  {availability.workEndTime.slice(0, 5)}
+                </p>
+
+                {/* Sin ocupaciones */}
+                {availability.occupiedSlots.length === 0 && (
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                    <span className="text-sm font-medium text-emerald-700">
+                      Disponible todo el día
+                    </span>
+                  </div>
+                )}
+
+                {/* Bloqueos — banner prominente */}
+                {hasBlocks && (
+                  <div className="rounded-lg bg-amber-100 border border-amber-200 p-3 space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                      <span className="text-sm font-semibold text-amber-800">
+                        El barbero no está disponible en estos horarios:
+                      </span>
+                    </div>
+                    {availability.occupiedSlots
+                      .filter((s) => s.type === 'BLOCK')
+                      .map((slot, i) => (
+                        <p key={i} className="text-sm text-amber-700 pl-6">
+                          {formatTime(slot.startDateTime)} — {formatTime(slot.endDateTime)}
+                          {slot.label ? ` · ${slot.label}` : ''}
+                        </p>
+                      ))}
+                  </div>
+                )}
+
+                {/* Citas ya agendadas */}
+                {hasAppointments && (
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">Citas ya agendadas:</p>
+                    {availability.occupiedSlots
+                      .filter((s) => s.type === 'APPOINTMENT')
+                      .map((slot, i) => (
+                        <div key={i} className="flex items-center gap-2 pl-1">
+                          <span className="inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-semibold bg-blue-100 text-blue-700">
+                            Cita
+                          </span>
+                          <span className="text-xs text-foreground">
+                            {formatTime(slot.startDateTime)} — {formatTime(slot.endDateTime)}
+                          </span>
+                          {slot.label && (
+                            <span className="text-xs text-muted-foreground">· {slot.label}</span>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
